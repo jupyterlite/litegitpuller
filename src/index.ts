@@ -2,7 +2,7 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
-import { PathExt, URLExt } from '@jupyterlab/coreutils';
+import { PageConfig, PathExt, URLExt } from '@jupyterlab/coreutils';
 import {
   Contents,
   IDefaultDrive,
@@ -36,8 +36,13 @@ export async function testNbGitPuller(): Promise<boolean> {
   return true;
 }
 
+/**
+ * The id for the extension, and key in the litePlugins.
+ */
+const PLUGIN_ID = '@jupyterlite/litegitpuller:plugin';
+
 const gitPullerExtension: JupyterFrontEndPlugin<void> = {
-  id: '@jupyterlite/litegitpuller:plugin',
+  id: PLUGIN_ID,
   autoStart: true,
   requires: [IDefaultDrive],
   activate: async (app: JupyterFrontEnd, drive: Contents.IDrive) => {
@@ -51,6 +56,12 @@ const gitPullerExtension: JupyterFrontEndPlugin<void> = {
     console.log(
       'JupyterLab extension @jupyterlite/litegitpuller is activated!'
     );
+
+    const config =
+      JSON.parse(PageConfig.getOption('litePluginSettings') || '{}')[
+        PLUGIN_ID
+      ] || {};
+    const corsProxy: string | undefined = config.corsProxy;
 
     const urlParams = new URLSearchParams(window.location.search);
     const repo = urlParams.get('repo');
@@ -76,11 +87,13 @@ const gitPullerExtension: JupyterFrontEndPlugin<void> = {
         return;
       }
       puller = new GithubPuller({
-        drive: drive
+        drive,
+        corsProxy
       });
     } else if (provider === 'gitlab') {
       puller = new GitlabPuller({
-        drive: drive
+        drive,
+        corsProxy
       });
     }
 
