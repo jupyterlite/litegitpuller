@@ -265,7 +265,10 @@ export class GithubPuller extends GitPuller {
         }
       }
     } else {
-      const fetchUrl = `${url}/git/trees/${branch}?recursive=true`;
+      const repoUrl = new URL(url);
+      repoUrl.hostname = 'api.github.com';
+      repoUrl.pathname = `/repos${repoUrl.pathname}`;
+      const fetchUrl = `${repoUrl.href}/git/trees/${branch}?recursive=true`;
       const fileList = await fetch(fetchUrl, {
         method: 'GET',
         headers: {
@@ -309,7 +312,7 @@ export class GithubPuller extends GitPuller {
         if (type === 'tree') {
           yield { file: false, path: path };
         } else if (type === 'blob') {
-          const fetchUrl = `${url}/contents/${path}?ref=${branch}`;
+          const fetchUrl = `${repoUrl.href}/contents/${path}?ref=${branch}`;
           yield {
             file: true,
             path: path,
@@ -360,7 +363,12 @@ export class GitlabPuller extends GitPuller {
         }
       }
     } else {
-      const fetchUrl = `${url}/repository/tree?ref=${branch}&recursive=true`;
+      // Gitlab needs the repo path to be encoded.
+      const repoUrl = new URL(url);
+      repoUrl.pathname = `/api/v4/projects/${encodeURIComponent(
+        repoUrl.pathname.slice(1)
+      )}`;
+      const fetchUrl = `${repoUrl.href}/repository/tree?ref=${branch}&recursive=true`;
       const fileList = await fetch(fetchUrl, {
         method: 'GET'
       })
@@ -387,9 +395,9 @@ export class GitlabPuller extends GitPuller {
         if (type === 'tree') {
           yield { file: false, path: path };
         } else if (type === 'blob') {
-          const fetchUrl = `${url}/repository/files/${encodeURIComponent(
-            path
-          )}/raw?ref=${branch}`;
+          const fetchUrl = `${
+            repoUrl.href
+          }/repository/files/${encodeURIComponent(path)}/raw?ref=${branch}`;
           yield {
             file: true,
             path: path,
