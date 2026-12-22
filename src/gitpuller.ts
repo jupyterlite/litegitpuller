@@ -246,6 +246,24 @@ export class GithubPuller extends GitPuller {
     url: string,
     branch: string
   ): AsyncIterable<GitPuller.IFile | GitPuller.IDirectory> {
+    async function fetchBlob(fetchUrl: string): Promise<Blob> {
+      const downloadUrl = await fetch(fetchUrl, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'request'
+        }
+      })
+        .then(resp => resp.json())
+        .then(data => data.download_url);
+
+      const resp = await fetch(downloadUrl);
+      const blob = await resp.blob();
+
+      return blob;
+    }
+
     if (this._corsProxy !== undefined) {
       // <CORS-PROXY>/https://github.com/<USER>/<REPO>/archive/refs/heads/<BRANCH>.zip
       const fetchUrl = `${this._corsProxy}/${url}/archive/refs/heads/${branch}.zip`;
@@ -289,24 +307,6 @@ export class GithubPuller extends GitPuller {
         .map(fileDesc => fileDesc.path)
         .sort();
 
-      async function fetchBlob(fetchUrl: string): Promise<Blob> {
-        const downloadUrl = await fetch(fetchUrl, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'request'
-          }
-        })
-          .then(resp => resp.json())
-          .then(data => data.download_url);
-
-        const resp = await fetch(downloadUrl);
-        const blob = await resp.blob();
-
-        return blob;
-      }
-
       for (const path of paths) {
         const type = pathToType.get(path);
         if (type === 'tree') {
@@ -340,6 +340,12 @@ export class GitlabPuller extends GitPuller {
     url: string,
     branch: string
   ): AsyncIterable<GitPuller.IFile | GitPuller.IDirectory> {
+    async function fetchBlob(fetchUrl: string): Promise<Blob> {
+      const resp = await fetch(fetchUrl);
+      const blob = await resp.blob();
+      return blob;
+    }
+
     if (this._corsProxy !== undefined) {
       // <CORS-PROXY>/https://<HOST>/<USER>/<REPO>/-/archive/<BRANCH>/<REPO>-<BRANCH>.zip?ref_type=heads
       const userRepo = new URL(url).pathname.split('/');
@@ -383,12 +389,6 @@ export class GitlabPuller extends GitPuller {
       const paths = Object.values(fileList)
         .map(fileDesc => fileDesc.path)
         .sort();
-
-      async function fetchBlob(fetchUrl: string): Promise<Blob> {
-        const resp = await fetch(fetchUrl);
-        const blob = await resp.blob();
-        return blob;
-      }
 
       for (const path of paths) {
         const type = pathToType.get(path);
