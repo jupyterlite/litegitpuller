@@ -2,7 +2,7 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
-import { PathExt, URLExt } from '@jupyterlab/coreutils';
+import { PageConfig, PathExt, URLExt } from '@jupyterlab/coreutils';
 import {
   Contents,
   IDefaultDrive,
@@ -36,8 +36,13 @@ export async function testNbGitPuller(): Promise<boolean> {
   return true;
 }
 
+/**
+ * The id for the extension, and key in the litePlugins.
+ */
+const PLUGIN_ID = '@jupyterlite/litegitpuller:plugin';
+
 const gitPullerExtension: JupyterFrontEndPlugin<void> = {
-  id: '@jupyterlite/litegitpuller:plugin',
+  id: PLUGIN_ID,
   autoStart: true,
   requires: [IDefaultDrive],
   activate: async (app: JupyterFrontEnd, drive: Contents.IDrive) => {
@@ -51,6 +56,12 @@ const gitPullerExtension: JupyterFrontEndPlugin<void> = {
     console.log(
       'JupyterLab extension @jupyterlite/litegitpuller is activated!'
     );
+
+    const config =
+      JSON.parse(PageConfig.getOption('litePluginSettings') || '{}')[
+        PLUGIN_ID
+      ] || {};
+    const corsProxy: string | undefined = config.corsProxy;
 
     const urlParams = new URLSearchParams(window.location.search);
     const repo = urlParams.get('repo');
@@ -68,26 +79,21 @@ const gitPullerExtension: JupyterFrontEndPlugin<void> = {
 
     const basePath = PathExt.join(uploadPath, PathExt.basename(repo));
 
-    const repoUrl = new URL(repo);
     if (provider === 'github') {
-      if (repoUrl.hostname !== 'github.com') {
+      if (new URL(repo).hostname !== 'github.com') {
         console.warn(
           'litegitpuller: the URL does not match with a GITHUB repository'
         );
         return;
       }
-      repoUrl.hostname = 'api.github.com';
-      repoUrl.pathname = `/repos${repoUrl.pathname}`;
       puller = new GithubPuller({
-        drive: drive
+        drive,
+        corsProxy
       });
     } else if (provider === 'gitlab') {
-      // Gitlab needs the repo path to be encoded.
-      repoUrl.pathname = `/api/v4/projects/${encodeURIComponent(
-        repoUrl.pathname.slice(1)
-      )}`;
       puller = new GitlabPuller({
-        drive: drive
+        drive,
+        corsProxy
       });
     }
 
@@ -95,7 +101,7 @@ const gitPullerExtension: JupyterFrontEndPlugin<void> = {
       return;
     }
 
-    puller.clone(repoUrl.href, branch, basePath).then(repoPath => {
+    puller.clone(repo, branch, basePath).then(repoPath => {
       if (filePath) {
         app.commands.execute('filebrowser:open-path', {
           path: PathExt.join(repoPath, filePath)
